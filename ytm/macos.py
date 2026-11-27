@@ -1,13 +1,13 @@
-"""Інтеграція з macOS: флешки (diskutil), форматування, рідне вікно вибору папки."""
+"""Інтеграція з macOS: флешки й плеєри (diskutil), форматування, рідне вікно вибору папки."""
 import plistlib
 import re
 import subprocess
 
 from .translit import translit
 
-# Формати, які розуміють магнітоли. FAT32 — найсумісніший, exFAT — для файлів > 4 ГБ.
+# Формати, які розуміють магнітоли й плеєри. FAT32 — найсумісніший, exFAT — для файлів > 4 ГБ.
 FORMATS = {"FAT32": "FAT32", "exFAT": "ExFAT"}
-CAR_FS = ("msdos", "exfat")  # FilesystemType, що підходять магнітолі
+DEVICE_FS = ("msdos", "exfat")  # FilesystemType, що підходять магнітолам і плеєрам
 
 
 def _diskutil(*args, timeout=30):
@@ -33,7 +33,7 @@ def list_drives():
     """Зовнішні фізичні диски з розділами.
 
     [{disk, name, size, volumes: [{id, name, fs, fs_name, mount}], usable}]
-    usable — є змонтований розділ у форматі, придатному для магнітоли.
+    usable — є змонтований розділ у форматі, придатному для магнітоли чи плеєра.
     """
     try:
         data = plistlib.loads(_diskutil("list", "-plist", "external", "physical"))
@@ -70,7 +70,7 @@ def list_drives():
             "name": name,
             "size": info.get("Size") or d.get("Size") or 0,
             "volumes": volumes,
-            "usable": any(v["mount"] and v["fs"] in CAR_FS for v in volumes),
+            "usable": any(v["mount"] and v["fs"] in DEVICE_FS for v in volumes),
         })
     return drives
 
@@ -81,7 +81,7 @@ def clean_label(label):
 
 
 def format_drive(disk, fs, label):
-    """Стирає ВЕСЬ диск і створює один розділ (MBR — його читають усі магнітоли).
+    """Стирає ВЕСЬ диск і створює один розділ (MBR — його читають усі магнітоли й плеєри).
 
     Повертає точку монтування нового тому. Кидає ValueError/RuntimeError.
     """

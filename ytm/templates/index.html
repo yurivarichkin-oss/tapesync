@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>YTM Manager</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head><body>
-<h1>🎵 YTM Manager <small style="font-weight:400;font-size:15px">— музика з плейлистів на флешку для магнітоли</small></h1>
+<h1>🎵 YTM Manager <small style="font-weight:400;font-size:15px">— ваші плейлисти на флешку, плеєр чи SD-карту</small></h1>
 <div class="row">
  <div><label class="t">Cookies з браузера</label><select id="br">
   <option>chrome</option><option>firefox</option><option>safari</option>
@@ -20,15 +20,15 @@
 <div id="pl"><small>Натисни кнопку вище, щоб побачити свої плейлисти.</small></div>
 <label class="t">Додаткові посилання (необовʼязково, по одному в рядок)</label>
 <textarea id="urls"></textarea>
-<label class="t">Флешки <a href="#" class="lnk" onclick="return loadDrives()">🔄 оновити</a></label>
-<div id="drives"><small>Шукаю флешки…</small></div>
+<label class="t">Флешки й плеєри <a href="#" class="lnk" onclick="return loadDrives()">🔄 оновити</a></label>
+<div id="drives"><small>Шукаю пристрої…</small></div>
 <label class="t">Папка призначення</label>
 <div style="display:flex;gap:8px"><input type="text" id="dir" value="{{ default_dir }}">
  <button class="sec" style="margin:0;white-space:nowrap" onclick="browse()">Огляд…</button></div>
 <label style="display:block;margin-top:12px"><input type="checkbox" id="sync">
  Синхронізація: видаляти з папки треки, яких вже нема у вибраних плейлистах</label>
 <label style="display:block;margin-top:8px"><input type="checkbox" id="latin" checked>
- Латиниця в назвах файлів і папок + спрощені теги (для магнітол, що зависають на кирилиці)</label>
+ Латиниця в назвах файлів і папок + спрощені теги (для магнітол і плеєрів, що не читають кирилицю)</label>
 <button class="sec" onclick="cleanup()">🧹 Привести до латиниці файли, що вже є в папці</button>
 <button id="go" onclick="start()">Завантажити / синхронізувати</button>
 <button id="stopBtn" class="sec" style="display:none;margin-left:8px" onclick="stopJob()">⏹ Зупинити після поточного треку</button>

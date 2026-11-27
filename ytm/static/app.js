@@ -7,15 +7,15 @@ async function post(url,body){
 function gb(b){return (b/1e9).toFixed(1).replace('.',',')+' ГБ'}
 let DRIVES=[];
 async function loadDrives(){
- drives.innerHTML='<small>Шукаю флешки…</small>';
+ drives.innerHTML='<small>Шукаю пристрої…</small>';
  DRIVES=await (await fetch('/drives')).json();
- if(!DRIVES.length){drives.innerHTML='<small>Флешок не знайдено. Встав флешку й натисни «оновити».</small>';return false}
+ if(!DRIVES.length){drives.innerHTML='<small>Нічого не знайдено. Підключи флешку чи плеєр і натисни «оновити».</small>';return false}
  drives.innerHTML=DRIVES.map(d=>{
   const mounted=d.volumes.find(v=>v.mount&&(v.fs==='msdos'||v.fs==='exfat'));
   const vols=d.volumes.length?d.volumes.map(v=>esc(v.name||'без назви')+' — '+esc(v.fs_name)+
    (v.mount?'':' (не змонтовано)')).join('; '):'немає розділів';
   return '<div class="drv"><div class="hd"><div><b>'+esc(d.name)+'</b> · '+gb(d.size)+'<br><small>'+vols+'</small>'+
-   (d.usable?'':'<br><small class="warn">⚠ Магнітола, найімовірніше, її не прочитає — відформатуй у FAT32.</small>')+
+   (d.usable?'':'<br><small class="warn">⚠ Магнітола чи плеєр, найімовірніше, не прочитає цей формат — відформатуй у FAT32.</small>')+
    '</div><div>'+(mounted?'<button onclick="useDrive(\''+d.disk+'\')">Записувати сюди</button> ':'')+
    '<button class="sec" onclick="fmtOpen(\''+d.disk+'\')">Форматувати…</button></div></div>'+
    '<div class="fm" id="fm_'+d.disk+'" style="display:none">'+
@@ -23,7 +23,7 @@ async function loadDrives(){
    '<option value="exFAT">exFAT</option></select></label>'+
    '<label>Назва<br><input type="text" id="lb_'+d.disk+'" value="MUSIC" maxlength="11" size="11"></label>'+
    '<button class="danger" onclick="fmtGo(\''+d.disk+'\')">Стерти й відформатувати</button>'+
-   '<small>Усі дані на флешці буде видалено.</small></div></div>';
+   '<small>Усі дані на пристрої буде видалено. Плеєри краще форматувати в їхньому власному меню — так не зітруться службові файли.</small></div></div>';
  }).join('');
  return false;
 }
