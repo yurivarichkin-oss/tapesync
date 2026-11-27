@@ -9,7 +9,9 @@ from pathlib import Path
 
 from flask import Flask, abort, jsonify, render_template, request
 
-from . import downloader, macos
+import yt_dlp.version
+
+from . import __version__, downloader, macos, updater
 from .cleanup import latinize_dir
 from .config import DEFAULT_DIR, FORMATS, HOST, PORT, QUALITIES
 
@@ -33,6 +35,12 @@ def _abs_dir(d):
 @app.get("/")
 def index():
     return render_template("index.html", default_dir=DEFAULT_DIR, token=TOKEN)
+
+
+@app.get("/info")
+def info():
+    return jsonify(version=__version__, ytdlp=yt_dlp.version.__version__,
+                   ytdlp_update=updater.STATE["updated_to"])
 
 
 @app.get("/drives")

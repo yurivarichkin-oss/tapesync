@@ -6,7 +6,8 @@ from pathlib import Path
 
 import webview
 
-from .config import HOST
+from . import updater
+from .config import FROZEN, HOST
 from .web import JOBS, app
 
 TITLE = "YTM Manager"
@@ -71,5 +72,7 @@ def run():
         return False
 
     window.events.closing += on_closing
+    if FROZEN:  # у зібраному .app yt-dlp оновлюється сам (у dev-режимі — через pip)
+        threading.Thread(target=updater.check_and_update, daemon=True).start()
     _macos_branding()
     webview.start()

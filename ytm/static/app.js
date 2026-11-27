@@ -43,6 +43,12 @@ async function fmtGo(disk){
  loadDrives();
 }
 loadDrives();
+async function loadInfo(){
+ const j=await (await fetch('/info')).json();
+ ver.firstChild.textContent='YTM Manager '+j.version+' · yt-dlp '+j.ytdlp+
+  (j.ytdlp_update?' · завантажено оновлення yt-dlp '+j.ytdlp_update+' — перезапусти застосунок':'');
+}
+loadInfo();setInterval(loadInfo,60000);
 async function browse(){
  const j=await (await fetch('/browse')).json();
  if(j.path)dir.value=j.path;else if(j.error)alert(j.error);

@@ -11,5 +11,6 @@ __pycache__/
 # Дані застосунку
 .ytm_manifest.json
 
-# Зібраний застосунок (scripts/make_app.sh)
-YTMManager.app/
+# Збірка релізу (scripts/build_release.sh)
+build/
+dist/

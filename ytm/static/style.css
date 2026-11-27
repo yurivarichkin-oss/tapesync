@@ -24,4 +24,4 @@ a.lnk{font-weight:400;font-size:13px;margin-left:8px;color:var(--ac);text-decora
 .drv button{margin:0}.drv .warn{color:#e8590c}
 .drv .fm{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid #8883}
 .drv .fm select,.drv .fm input{width:auto}.drv .fm small{flex-basis:100%}
-button.danger{background:#c92a2a}
+#ver{text-align:center;margin-top:20px}button.danger{background:#c92a2a}

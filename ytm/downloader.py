@@ -3,7 +3,10 @@ import os
 from pathlib import Path
 
 import yt_dlp
+import yt_dlp.version
 
+from . import __version__
+from .config import FFMPEG_DIR
 from .storage import latin_rename, load_manifest, save_manifest
 from .tags import clean_tags
 from .translit import latin_filename
@@ -11,6 +14,8 @@ from .translit import latin_filename
 
 def base_opts(browser):
     o = {"quiet": True, "no_color": True}
+    if FFMPEG_DIR:
+        o["ffmpeg_location"] = FFMPEG_DIR
     if browser:
         o["cookiesfrombrowser"] = (browser,)
     return o
@@ -85,7 +90,7 @@ def run_job(job, urls, out_dir, fmt, quality, browser, sync, only, latin=True):
         job["log"].append(msg)
         print(msg, flush=True)
 
-    log("app v6 (покрокове завантаження)")
+    log(f"YTM Manager {__version__} · yt-dlp {yt_dlp.version.__version__}")
     manifest = load_manifest(out_dir)
 
     for url in urls:
