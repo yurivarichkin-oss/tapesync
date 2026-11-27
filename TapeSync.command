@@ -1,13 +1,13 @@
 #!/bin/bash
-# Запуск TapeDeck. Подвійний клік у Finder, ./TapeDeck.command у терміналі або через TapeDeck.app.
+# Запуск TapeSync. Подвійний клік у Finder, ./TapeSync.command у терміналі або через TapeSync.app.
 # Аргументи передаються в app.py (наприклад, --browser).
 cd "$(dirname "$0")" || exit 1
 
 fail() {
   if [ -t 1 ]; then
     echo "$1"; read -r
-  else  # запуск з TapeDeck.app — терміналу нема, показуємо вікно
-    osascript -e "display alert \"TapeDeck\" message \"$1\" as critical" >/dev/null
+  else  # запуск з TapeSync.app — терміналу нема, показуємо вікно
+    osascript -e "display alert \"TapeSync\" message \"$1\" as critical" >/dev/null
   fi
   exit 1
 }

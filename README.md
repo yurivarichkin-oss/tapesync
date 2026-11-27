@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="docs/icon.png" width="160" alt="Іконка TapeDeck">
+<img src="docs/icon.png" width="160" alt="Іконка TapeSync">
 
-# TapeDeck
+# TapeSync
 
 **Ваша музика — на рідній магнітолі чи улюбленому плеєрі. В один клік.**
 
-[![Завантажити для macOS](https://img.shields.io/badge/⬇_Завантажити-macOS_(Apple_Silicon)-d6336c?style=for-the-badge)](https://github.com/yurivarichkin-oss/tapedeck/releases/latest)
+[![Завантажити для macOS](https://img.shields.io/badge/⬇_Завантажити-macOS_(Apple_Silicon)-d6336c?style=for-the-badge)](https://github.com/yurivarichkin-oss/tapesync/releases/latest)
 
 </div>
 
@@ -18,15 +18,15 @@
 
 ## Рішення
 
-**TapeDeck** з'єднує ці два світи. Він бере ваші плейлисти й акуратно розкладає їх по папках на флешці, плеєрі чи SD-карті, щоб улюблена техніка грала вашу музику.
+**TapeSync** з'єднує ці два світи. Він бере ваші плейлисти й акуратно розкладає їх по папках на флешці, плеєрі чи SD-карті, щоб улюблена техніка грала вашу музику.
 
 Змінився плейлист? Натисніть ще раз: нове докачається, а видалене зникне й з флешки. Старі магнітоли й плеєри часто плутаються в кирилиці й зависають на обкладинках, тож застосунок підготує файли так, щоб їх прочитав навіть найвибагливіший пристрій.
 
 Жодних акаунтів, підписок: відкрили, вибрали плейлисти, натиснули «Завантажити».
 
-> Зараз TapeDeck працює з **YouTube Music**. Spotify, Apple Music та iPod — [у планах](#плани).
+> Зараз TapeSync працює з **YouTube Music**. Spotify, Apple Music та iPod — [у планах](#плани).
 
-<p align="center"><img src="docs/screenshot.png" width="720" alt="Головне вікно TapeDeck"></p>
+<p align="center"><img src="docs/screenshot.png" width="720" alt="Головне вікно TapeSync"></p>
 
 ## Що вміє
 
@@ -42,13 +42,13 @@
 
 ## Встановлення
 
-1. Завантажте `TapeDeck-…-arm64.dmg` зі сторінки **[Releases](https://github.com/yurivarichkin-oss/tapedeck/releases/latest)**.
-2. Відкрийте DMG і перетягніть **TapeDeck** у папку **Програми**.
+1. Завантажте `TapeSync-…-arm64.dmg` зі сторінки **[Releases](https://github.com/yurivarichkin-oss/tapesync/releases/latest)**.
+2. Відкрийте DMG і перетягніть **TapeSync** у папку **Програми**.
 3. Запустіть.
 
-> **Перший запуск.** Застосунок не підписаний сертифікатом Apple Developer, тож macOS попередить, що не може перевірити розробника. Натисніть «Готово», потім відкрийте **Системні параметри → Приватність і безпека**, прокрутіть донизу й натисніть **«Все одно відкрити»** біля TapeDeck. Це потрібно зробити лише один раз.
+> **Перший запуск.** Застосунок не підписаний сертифікатом Apple Developer, тож macOS попередить, що не може перевірити розробника. Натисніть «Готово», потім відкрийте **Системні параметри → Приватність і безпека**, прокрутіть донизу й натисніть **«Все одно відкрити»** біля TapeSync. Це потрібно зробити лише один раз.
 >
-> Альтернатива для тих, хто дружить з Терміналом: `xattr -dr com.apple.quarantine "/Applications/TapeDeck.app"`
+> Альтернатива для тих, хто дружить з Терміналом: `xattr -dr com.apple.quarantine "/Applications/TapeSync.app"`
 
 Під час першого читання плейлистів macOS спитає дозвіл на доступ до cookies браузера («Safe Storage» у «Зв'язці ключів»). Дозвольте: так застосунок бачить вашу бібліотеку. Cookies нікуди не передаються.
 
@@ -74,17 +74,17 @@ venv/bin/python app.py            # у власному вікні
 venv/bin/python app.py --browser  # у браузері, http://127.0.0.1:8765
 ```
 
-Або просто подвійний клік по `TapeDeck.command`: він сам створить середовище, встановить залежності й оновить yt-dlp.
+Або просто подвійний клік по `TapeSync.command`: він сам створить середовище, встановить залежності й оновить yt-dlp.
 
 **Збірка релізу** (`.app` + `.dmg` з Python, бібліотеками та ffmpeg усередині):
 
 ```bash
 venv/bin/pip install -r requirements-dev.txt
-./scripts/build_release.sh   # → dist/TapeDeck-<версія>-arm64.dmg
+./scripts/build_release.sh   # → dist/TapeSync-<версія>-arm64.dmg
 ```
 
 ```
-tapedeck/
+tapesync/
 ├── web.py          Flask: сторінка й API
 ├── desktop.py      власне вікно (pywebview)
 ├── downloader.py   yt-dlp: бібліотека, завантаження, синхронізація
@@ -96,9 +96,9 @@ tapedeck/
 
 ## Плани
 
-- 🎵 **Імпорт плейлистів зі Spotify та Apple Music.** Сам звук цих сервісів захищений, тож TapeDeck забиратиме лише список треків, а музику знаходитиме на YouTube.
-- 📟 **Класичні iPod** (classic, nano, mini) без iTunes і Finder: TapeDeck сам записуватиме бібліотеку пристрою.
-- 💡 Маєте ідею чи знайшли помилку? [Відкрийте issue](https://github.com/yurivarichkin-oss/tapedeck/issues).
+- 🎵 **Імпорт плейлистів зі Spotify та Apple Music.** Сам звук цих сервісів захищений, тож TapeSync забиратиме лише список треків, а музику знаходитиме на YouTube.
+- 📟 **Класичні iPod** (classic, nano, mini) без iTunes і Finder: TapeSync сам записуватиме бібліотеку пристрою.
+- 💡 Маєте ідею чи знайшли помилку? [Відкрийте issue](https://github.com/yurivarichkin-oss/tapesync/issues).
 
 ## Примітки
 

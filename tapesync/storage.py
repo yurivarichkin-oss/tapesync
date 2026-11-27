@@ -6,11 +6,12 @@ from .config import MANIFEST
 from .translit import latin_filename
 
 
-LEGACY_MANIFEST = ".ytm_manifest.json"  # назва з часів «YTM Manager» (до 1.1)
+# старі назви: «YTM Manager» (1.0) і «TapeDeck» (1.1) — підхоплюються й замінюються
+LEGACY_MANIFESTS = (".tapedeck.json", ".ytm_manifest.json")
 
 
 def load_manifest(out_dir):
-    for name in (MANIFEST, LEGACY_MANIFEST):
+    for name in (MANIFEST, *LEGACY_MANIFESTS):
         try:
             return json.loads((Path(out_dir) / name).read_text())
         except (OSError, ValueError):
@@ -20,7 +21,8 @@ def load_manifest(out_dir):
 
 def save_manifest(out_dir, m):
     (Path(out_dir) / MANIFEST).write_text(json.dumps(m, ensure_ascii=False, indent=1))
-    (Path(out_dir) / LEGACY_MANIFEST).unlink(missing_ok=True)  # перейшли на нову назву
+    for name in LEGACY_MANIFESTS:  # перейшли на нову назву
+        (Path(out_dir) / name).unlink(missing_ok=True)
 
 
 def unique_path(p):

@@ -67,7 +67,7 @@ def _ctx():
 
 
 def _get(url, timeout=30):
-    req = urllib.request.Request(url, headers={"User-Agent": "TapeDeck"})
+    req = urllib.request.Request(url, headers={"User-Agent": "TapeSync"})
     with urllib.request.urlopen(req, timeout=timeout, context=_ctx()) as r:
         return r.read()
 
