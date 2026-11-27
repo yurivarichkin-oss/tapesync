@@ -90,7 +90,7 @@ def run_job(job, urls, out_dir, fmt, quality, browser, sync, only, latin=True):
         job["log"].append(msg)
         print(msg, flush=True)
 
-    log(f"YTM Manager {__version__} · yt-dlp {yt_dlp.version.__version__}")
+    log(f"TapeDeck {__version__} · yt-dlp {yt_dlp.version.__version__}")
     manifest = load_manifest(out_dir)
 
     for url in urls:

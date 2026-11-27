@@ -10,12 +10,12 @@ from . import updater
 from .config import FROZEN, HOST
 from .web import JOBS, app
 
-TITLE = "YTM Manager"
+TITLE = "TapeDeck"
 ICON = Path(__file__).parent / "static" / "icon.png"
 
 
 def _macos_branding():
-    """Назва «YTM Manager» у меню й Dock та наша іконка замість «Python» з ракетою."""
+    """Назва «TapeDeck» у меню й Dock та наша іконка замість «Python» з ракетою."""
     try:
         from AppKit import NSApplication, NSImage
         from Foundation import NSBundle

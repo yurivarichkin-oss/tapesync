@@ -45,7 +45,7 @@ async function fmtGo(disk){
 loadDrives();
 async function loadInfo(){
  const j=await (await fetch('/info')).json();
- ver.firstChild.textContent='YTM Manager '+j.version+' · yt-dlp '+j.ytdlp+
+ ver.firstChild.textContent='TapeDeck '+j.version+' · yt-dlp '+j.ytdlp+
   (j.ytdlp_update?' · завантажено оновлення yt-dlp '+j.ytdlp_update+' — перезапусти застосунок':'');
 }
 loadInfo();setInterval(loadInfo,60000);

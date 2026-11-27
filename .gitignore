@@ -9,6 +9,7 @@ __pycache__/
 ._*
 
 # Дані застосунку
+.tapedeck.json
 .ytm_manifest.json
 
 # Збірка релізу (scripts/build_release.sh)

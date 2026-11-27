@@ -67,7 +67,7 @@ def _ctx():
 
 
 def _get(url, timeout=30):
-    req = urllib.request.Request(url, headers={"User-Agent": "YTM-Manager"})
+    req = urllib.request.Request(url, headers={"User-Agent": "TapeDeck"})
     with urllib.request.urlopen(req, timeout=timeout, context=_ctx()) as r:
         return r.read()
 

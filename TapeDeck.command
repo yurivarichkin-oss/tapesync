@@ -1,13 +1,13 @@
 #!/bin/bash
-# Запуск YTM Manager. Подвійний клік у Finder, ./YTMManager.command у терміналі або через YTMManager.app.
+# Запуск TapeDeck. Подвійний клік у Finder, ./TapeDeck.command у терміналі або через TapeDeck.app.
 # Аргументи передаються в app.py (наприклад, --browser).
 cd "$(dirname "$0")" || exit 1
 
 fail() {
   if [ -t 1 ]; then
     echo "$1"; read -r
-  else  # запуск з YTMManager.app — терміналу нема, показуємо вікно
-    osascript -e "display alert \"YTM Manager\" message \"$1\" as critical" >/dev/null
+  else  # запуск з TapeDeck.app — терміналу нема, показуємо вікно
+    osascript -e "display alert \"TapeDeck\" message \"$1\" as critical" >/dev/null
   fi
   exit 1
 }

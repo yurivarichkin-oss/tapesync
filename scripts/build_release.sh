@@ -1,5 +1,5 @@
 #!/bin/bash
-# Збирає самостійний «YTM Manager.app» (Python, бібліотеки й ffmpeg усередині)
+# Збирає самостійний «TapeDeck.app» (Python, бібліотеки й ffmpeg усередині)
 # і DMG для релізу на GitHub.
 #
 # Потрібно: macOS на Apple Silicon, Homebrew з ffmpeg, venv з requirements-dev.txt:
@@ -9,13 +9,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 PY=venv/bin/python
-NAME="YTM Manager"
-VERSION=$($PY -c 'import ytm; print(ytm.__version__)')
+NAME="TapeDeck"
+VERSION=$($PY -c 'import tapedeck; print(tapedeck.__version__)')
 ARCH=$(uname -m)
 APP="dist/$NAME.app"
-DMG="dist/YTM-Manager-$VERSION-$ARCH.dmg"
+DMG="dist/TapeDeck-$VERSION-$ARCH.dmg"
 
-echo "▶ YTM Manager $VERSION ($ARCH)"
+echo "▶ TapeDeck $VERSION ($ARCH)"
 rm -rf build dist
 mkdir -p build
 
@@ -34,10 +34,10 @@ echo "▶ PyInstaller"
 venv/bin/pyinstaller app.py --noconfirm --clean --log-level WARN \
   --windowed --name "$NAME" \
   --icon "$ROOT/build/icon.icns" \
-  --osx-bundle-identifier io.github.yurivarichkin-oss.ytm-manager \
+  --osx-bundle-identifier io.github.yurivarichkin-oss.tapedeck \
   --specpath build --workpath build/pyinstaller --distpath dist \
-  --add-data "$ROOT/ytm/templates:ytm/templates" \
-  --add-data "$ROOT/ytm/static:ytm/static" \
+  --add-data "$ROOT/tapedeck/templates:tapedeck/templates" \
+  --add-data "$ROOT/tapedeck/static:tapedeck/static" \
   --add-data "$ROOT/build/ffmpeg:ffmpeg" \
   --add-data "$ROOT/THIRD_PARTY_NOTICES.md:." \
   --add-data "$ROOT/LICENSE:." \

@@ -6,15 +6,21 @@ from .config import MANIFEST
 from .translit import latin_filename
 
 
+LEGACY_MANIFEST = ".ytm_manifest.json"  # назва з часів «YTM Manager» (до 1.1)
+
+
 def load_manifest(out_dir):
-    try:
-        return json.loads((Path(out_dir) / MANIFEST).read_text())
-    except (OSError, ValueError):
-        return {}
+    for name in (MANIFEST, LEGACY_MANIFEST):
+        try:
+            return json.loads((Path(out_dir) / name).read_text())
+        except (OSError, ValueError):
+            continue
+    return {}
 
 
 def save_manifest(out_dir, m):
     (Path(out_dir) / MANIFEST).write_text(json.dumps(m, ensure_ascii=False, indent=1))
+    (Path(out_dir) / LEGACY_MANIFEST).unlink(missing_ok=True)  # перейшли на нову назву
 
 
 def unique_path(p):
