@@ -1,0 +1,27 @@
+:root{color-scheme:light dark;--bg:#fff;--fg:#1b1b1f;--card:#f3f3f6;--ac:#d6336c;--mut:#777}
+@media(prefers-color-scheme:dark){:root{--bg:#141417;--fg:#eee;--card:#1f1f24}}
+body{font:15px -apple-system,system-ui,sans-serif;background:var(--bg);color:var(--fg);
+max-width:780px;margin:30px auto;padding:0 16px}
+h1{font-size:22px}label.t{display:block;margin:14px 0 4px;font-weight:600}
+textarea,input[type=text],select{width:100%;box-sizing:border-box;padding:8px;border-radius:8px;
+border:1px solid #8884;background:var(--card);color:var(--fg);font:inherit}
+textarea{height:70px}.row{display:flex;gap:12px}.row>div{flex:1}
+button{margin-top:14px;padding:9px 16px;border:0;border-radius:8px;background:var(--ac);
+color:#fff;font:inherit;font-weight:600;cursor:pointer}button:disabled{opacity:.5}
+button.sec{background:var(--card);color:var(--fg);border:1px solid #8884}
+#pl{background:var(--card);border-radius:8px;padding:6px 10px;max-height:240px;overflow:auto;margin-top:8px}
+#pl label{display:block;padding:3px 0}
+#pl .pi label.h{display:inline-block}#pl a{font-size:13px;margin-left:8px;color:var(--ac);text-decoration:none}
+#pl .tl{margin:2px 0 6px 24px;max-height:200px;overflow:auto;font-size:13px;color:var(--mut)}
+.bar{height:8px;background:var(--card);border-radius:4px;margin-top:18px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ac);transition:width .3s}
+#st{margin-top:8px;color:var(--mut)}
+pre{background:var(--card);padding:10px;border-radius:8px;height:240px;overflow:auto;
+white-space:pre-wrap;font-size:13px}small{color:var(--mut)}
+a.lnk{font-weight:400;font-size:13px;margin-left:8px;color:var(--ac);text-decoration:none}
+.drv{background:var(--card);border-radius:8px;padding:10px 12px;margin-top:8px}
+.drv .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.drv button{margin:0}.drv .warn{color:#e8590c}
+.drv .fm{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid #8883}
+.drv .fm select,.drv .fm input{width:auto}
+button.danger{background:#c92a2a}

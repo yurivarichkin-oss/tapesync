@@ -1,0 +1,15 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
+._*
+
+# Дані застосунку
+.ytm_manifest.json
+
+# Зібраний застосунок (scripts/make_app.sh)
+YTMManager.app/

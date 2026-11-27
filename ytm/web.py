@@ -1,0 +1,135 @@
+"""Flask-застосунок: сторінка й HTTP API для фронтенду."""
+import os
+import secrets
+import subprocess
+import threading
+import uuid
+import webbrowser
+from pathlib import Path
+
+from flask import Flask, abort, jsonify, render_template, request
+
+from . import downloader, macos
+from .cleanup import latinize_dir
+from .config import DEFAULT_DIR, FORMATS, HOST, PORT, QUALITIES
+
+app = Flask(__name__)
+JOBS = {}
+# Токен сторінки: без нього POST-запити відхиляються. Захищає від сторонніх сайтів,
+# які могли б надіслати запит на 127.0.0.1 (наприклад, відформатувати флешку).
+TOKEN = secrets.token_urlsafe(24)
+
+
+@app.before_request
+def check_token():
+    if request.method == "POST" and request.headers.get("X-Token") != TOKEN:
+        abort(403)
+
+
+def _abs_dir(d):
+    return os.path.abspath(os.path.expanduser(d or DEFAULT_DIR))
+
+
+@app.get("/")
+def index():
+    return render_template("index.html", default_dir=DEFAULT_DIR, token=TOKEN)
+
+
+@app.get("/drives")
+def drives():
+    return jsonify(macos.list_drives())
+
+
+@app.post("/format")
+def format_drive():
+    data = request.get_json(force=True)
+    try:
+        mount = macos.format_drive(data.get("disk", ""), data.get("fs", ""), data.get("label", ""))
+    except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        return jsonify(error=f"Не вдалось відформатувати: {e}")
+    return jsonify(mount=mount)
+
+
+@app.get("/browse")
+def browse():
+    try:
+        path = macos.choose_folder()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return jsonify(error=f"Не вдалось відкрити вікно вибору: {e}")
+    if path is None:
+        return jsonify(error="")  # користувач натиснув «Скасувати»
+    return jsonify(path=path)
+
+
+@app.get("/tracks")
+def tracks():
+    pid = request.args.get("id", "")
+    if not pid:
+        return jsonify(error="Не вказано плейлист")
+    try:
+        items = downloader.list_tracks(pid, request.args.get("browser", ""))
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=f"Не вдалось отримати треки: {e}")
+    return jsonify(items=items) if items else jsonify(error="Плейлист порожній або недоступний")
+
+
+@app.get("/playlists")
+def playlists():
+    browser = request.args.get("browser", "")
+    if not browser:
+        return jsonify(error="Обери браузер із cookies, щоб побачити свою бібліотеку.")
+    items = downloader.list_library(browser)
+    if not items:
+        return jsonify(error="Не вдалось прочитати бібліотеку. Встав посилання на плейлисти "
+                             "в поле «Додаткові посилання» (лайки: ...playlist?list=LM).")
+    return jsonify(items=items)
+
+
+@app.post("/start")
+def start():
+    data = request.get_json(force=True)
+    urls = [u.strip() for u in data.get("urls", []) if u.strip()]
+    if not urls:
+        return jsonify(error="Вибери плейлисти або встав посилання")
+    out_dir = _abs_dir(data.get("dir"))
+    try:
+        os.makedirs(out_dir, exist_ok=True)
+    except OSError as e:
+        return jsonify(error=f"Не можу створити папку: {e}")
+    fmt = data.get("fmt") if data.get("fmt") in FORMATS else "mp3"
+    quality = data.get("quality") if data.get("quality") in QUALITIES else "0"
+    job = downloader.new_job()
+    job_id = uuid.uuid4().hex
+    JOBS[job_id] = job
+    threading.Thread(target=downloader.run_job, daemon=True, args=(
+        job, urls, out_dir, fmt, quality, data.get("browser", ""), bool(data.get("sync")),
+        data.get("only") or {}, bool(data.get("latin", True)))).start()
+    return jsonify(id=job_id)
+
+
+@app.post("/cleanup")
+def cleanup():
+    out_dir = _abs_dir(request.get_json(force=True).get("dir"))
+    if not Path(out_dir).is_dir():
+        return jsonify(error="Папку не знайдено")
+    done, errors = latinize_dir(out_dir)
+    return jsonify(done=done, errors=errors)
+
+
+@app.post("/stop/<job_id>")
+def stop(job_id):
+    if job_id in JOBS:
+        JOBS[job_id]["stop"] = True
+    return jsonify(ok=True)
+
+
+@app.get("/status/<job_id>")
+def status(job_id):
+    return jsonify(JOBS.get(job_id, {"log": ["Невідоме завдання"], "percent": 0,
+                                     "current": "", "done_count": 0, "finished": True}))
+
+
+def main():
+    url = f"http://{HOST}:{PORT}"
+    threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    app.run(host=HOST, port=PORT)

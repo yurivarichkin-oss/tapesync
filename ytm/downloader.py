@@ -1,0 +1,232 @@
+"""Усе, що стосується yt-dlp: бібліотека, плейлисти, завантаження й синхронізація."""
+import os
+from pathlib import Path
+
+import yt_dlp
+
+from .storage import latin_rename, load_manifest, save_manifest
+from .tags import clean_tags
+from .translit import latin_filename
+
+
+def base_opts(browser):
+    o = {"quiet": True, "no_color": True}
+    if browser:
+        o["cookiesfrombrowser"] = (browser,)
+    return o
+
+
+def flat_playlist(url, browser, logger=None):
+    """Інформація про плейлист без завантаження: id, title, entries (лише id/назви)."""
+    opts = {**base_opts(browser), "extract_flat": "in_playlist"}
+    if logger:
+        opts["logger"] = logger
+    with yt_dlp.YoutubeDL(opts) as y:
+        return y.extract_info(url, download=False) or {}
+
+
+def playlist_entries(info):
+    return [e for e in info.get("entries") or [] if e and e.get("id")]
+
+
+def list_tracks(playlist_id, browser):
+    info = flat_playlist(f"https://www.youtube.com/playlist?list={playlist_id}", browser)
+    return [{"id": e["id"], "title": e.get("title") or e["id"]} for e in playlist_entries(info)]
+
+
+def list_library(browser):
+    """Плейлисти користувача (за cookies браузера). Першим завжди йде «Liked Music»."""
+    items = []
+    for feed in ("https://www.youtube.com/feed/playlists", "https://www.youtube.com/feed/library"):
+        try:
+            for e in flat_playlist(feed, browser).get("entries") or []:
+                if e and e.get("id") and e.get("title") and e.get("_type") in (None, "url", "playlist"):
+                    items.append({"id": e["id"], "title": e["title"]})
+            if items:
+                break
+        except Exception:  # noqa: BLE001
+            continue
+    if not items:
+        return []
+    seen, uniq = {"LM"}, [{"id": "LM", "title": "❤ Liked Music (лайкнуті)"}]
+    for it in items:
+        if it["id"] not in seen:
+            seen.add(it["id"])
+            uniq.append(it)
+    return uniq
+
+
+def new_job():
+    return {"log": [], "percent": 0, "current": "", "done_count": 0, "finished": False, "stop": False}
+
+
+class _Logger:
+    """Перенаправляє попередження/помилки yt-dlp у лог завдання."""
+
+    def __init__(self, log):
+        self.log = log
+
+    def debug(self, m):
+        pass
+
+    def info(self, m):
+        pass
+
+    def warning(self, m):
+        if "SABR" not in m and "Deprecated" not in m:
+            self.log("⚠ " + m)
+
+    def error(self, m):
+        self.log("✗ " + m)
+
+
+def run_job(job, urls, out_dir, fmt, quality, browser, sync, only, latin=True):
+    def log(msg):
+        job["log"].append(msg)
+        print(msg, flush=True)
+
+    log("app v6 (покрокове завантаження)")
+    manifest = load_manifest(out_dir)
+
+    for url in urls:
+        if job["stop"]:
+            break
+        # 1) повний список треків плейлиста (потрібен для синхронізації)
+        try:
+            flat = flat_playlist(url, browser, _Logger(log))
+        except Exception as e:  # noqa: BLE001
+            log(f"✗ Не вдалось прочитати {url}: {e}")
+            continue
+        entries = playlist_entries(flat)
+        pid = flat.get("id")
+        if not pid or not entries:
+            log(f"✗ Порожній або недоступний плейлист: {url}")
+            continue  # нічого не видаляємо, якщо список не отримали
+        ids = {e["id"] for e in entries}
+        sel = set(only.get(pid) or []) & ids  # вибрані треки (порожньо = весь плейлист)
+        if only.get(pid) and not sel:
+            log(f"✗ Вибрані треки не знайдені в плейлисті: {url}")
+            continue
+        if sel:
+            ids = sel  # синхронізація теж дзеркалить лише вибране
+        log(f"▶ {flat.get('title', pid)}: {len(ids)} треків")
+        known = manifest.setdefault(pid, {})
+        ftitle = flat.get("title") or pid
+        if latin:
+            ftitle = latin_filename(ftitle) or pid
+        folder = yt_dlp.utils.sanitize_filename(ftitle)[:80].strip().replace("%", "%%")
+        safe_out = out_dir.replace("%", "%%")
+        skipped, todo = 0, []
+        for e in entries:
+            if sel and e["id"] not in sel:
+                continue
+            p = known.get(e["id"])
+            if p and (Path(out_dir) / p).exists():
+                skipped += 1
+                log("↷ вже є: " + (e.get("title") or p))
+            else:
+                todo.append(e)
+        log(f"  до завантаження: {len(todo)}, вже є: {skipped}")
+
+        _download(job, log, todo, known, out_dir, f"{safe_out}/{folder}", fmt, quality, browser, latin)
+
+        new = sum(1 for e in todo if e["id"] in known)
+        log(f"  нових: {new}, вже було: {skipped}")
+
+        # 2) прибираємо записи про файли, яких вже нема на диску
+        known = {k: v for k, v in known.items() if (Path(out_dir) / v).exists()}
+
+        # 3) синхронізація: видаляємо те, чого вже нема в плейлисті
+        if sync and not job["stop"]:
+            _remove_extra(log, known, ids, out_dir)
+        manifest[pid] = known
+        save_manifest(out_dir, manifest)
+        if job["stop"]:
+            break
+
+    log("⏹ Зупинено. Усі завершені треки збережено, пошкоджених файлів нема."
+        if job["stop"] else "Готово.")
+    job["finished"] = True
+
+
+def _download(job, log, todo, known, out_dir, out_tmpl_dir, fmt, quality, browser, latin):
+    """Завантажує треки по одному; known {video_id: відносний шлях} оновлюється на місці."""
+
+    def pp_hook(d):
+        info = d.get("info_dict") or {}
+        fp, vid = info.get("filepath"), info.get("id")
+        if d["status"] == "finished" and fp and vid:
+            known[vid] = os.path.relpath(fp, out_dir)
+
+    def hook(d):
+        if d["status"] == "downloading":
+            total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
+            if total:
+                job["percent"] = round(d.get("downloaded_bytes", 0) * 100 / total)
+        elif d["status"] == "finished":
+            job["done_count"] += 1
+            job["percent"] = 100
+
+    opts = {
+        **base_opts(browser),
+        "format": "bestaudio/best",
+        # Довжину обмежуємо по полях, а не через trim_file_name: той ріже весь шлях
+        # разом із папками, і різні треки могли отримати однакове ім'я.
+        "outtmpl": f"{out_tmpl_dir}/%(artist,uploader).40s - %(title).80s.%(ext)s",
+        "windowsfilenames": True,
+        "ignoreerrors": True,
+        "writethumbnail": True,
+        "logger": _Logger(log),
+        "progress_hooks": [hook],
+        "postprocessor_hooks": [pp_hook],
+        "postprocessors": [
+            {"key": "FFmpegExtractAudio", "preferredcodec": fmt, "preferredquality": quality},
+            {"key": "FFmpegThumbnailsConvertor", "format": "jpg", "when": "before_dl"},
+            {"key": "FFmpegMetadata", "add_metadata": True},
+            {"key": "EmbedThumbnail"},
+        ],
+    }
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            for n, e in enumerate(todo, 1):
+                if job["stop"]:  # перевірка між треками: поточний завжди дороблюється
+                    break
+                vid = e["id"]
+                title = e.get("title") or vid
+                job["current"], job["percent"] = title, 0
+                log(f"⬇ [{n}/{len(todo)}] {title}")
+                try:
+                    ydl.download([f"https://www.youtube.com/watch?v={vid}"])
+                except Exception as ex:  # noqa: BLE001
+                    log(f"✗ {title}: {ex}")
+                if vid not in known:
+                    log(f"⚠ не скачано: {title} (причину дивись у ✗ вище)")
+                    continue
+                if latin:
+                    _latinize(log, known, vid, out_dir, title, fmt)
+                log("✓ готово: " + os.path.basename(known[vid]))
+    except Exception as e:  # noqa: BLE001
+        log(f"✗ Помилка: {e}")
+
+
+def _latinize(log, known, vid, out_dir, title, fmt):
+    old = Path(out_dir) / known[vid]
+    if old.exists():
+        known[vid] = os.path.relpath(latin_rename(old, vid), out_dir)
+    if fmt == "mp3":
+        try:
+            clean_tags(Path(out_dir) / known[vid], title)
+        except Exception as ex:  # noqa: BLE001
+            log(f"⚠ теги не очищено: {ex}")
+
+
+def _remove_extra(log, known, ids, out_dir):
+    for vid in [k for k in known if k not in ids]:
+        f = Path(out_dir) / known.pop(vid)
+        try:
+            f.unlink()
+            log("🗑 видалено: " + f.name)
+            if not any(f.parent.iterdir()):
+                f.parent.rmdir()
+        except OSError as e:
+            log(f"⚠ не вдалось видалити {f.name}: {e}")
