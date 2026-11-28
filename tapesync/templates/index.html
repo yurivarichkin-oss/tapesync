@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TapeSync</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head><body>
-<h1>📼 TapeSync <small style="font-weight:400;font-size:15px">— ваші плейлисти на флешку, плеєр чи SD-карту</small></h1>
+<header><h1>📼 TapeSync <small style="font-weight:400;font-size:15px">— ваші плейлисти на флешку, плеєр чи SD-карту</small></h1>
+<div id="lang" role="group" aria-label="Мова / Language"><button data-l="uk" title="Українська">UA</button><button data-l="en" title="English">EN</button></div></header>
 <label class="t">Для чого музика?</label>
 <div id="prof" class="qg"></div>
 <div class="row">
@@ -55,4 +56,5 @@
  </div>
 </div>
 <p id="ver"><small></small></p>
+<script src="{{ url_for('static', filename='i18n.js') }}"></script>
 <script src="{{ url_for('static', filename='app.js') }}"></script></body></html>

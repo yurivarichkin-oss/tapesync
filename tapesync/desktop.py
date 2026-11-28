@@ -8,6 +8,7 @@ import webview
 
 from . import updater
 from .config import FROZEN, HOST
+from .i18n import t
 from .web import JOBS, app
 
 TITLE = "TapeSync"
@@ -63,8 +64,8 @@ def run():
         # тому скасовуємо закриття й питаємо з окремого потоку.
         def ask():
             if window.create_confirmation_dialog(
-                    "Йде завантаження",
-                    "Закрити зараз? Трек, що завантажується, доведеться скачати знову."):
+                    t("Йде завантаження"),
+                    t("Закрити зараз? Трек, що завантажується, доведеться скачати знову.")):
                 force.set()
                 window.destroy()
 

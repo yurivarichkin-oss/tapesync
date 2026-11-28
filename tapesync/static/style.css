@@ -46,3 +46,11 @@ body{padding-bottom:64px}
 #sb .lnk{margin:0;white-space:nowrap}#sb .warn{color:#e8590c}
 #log{box-sizing:border-box;max-width:780px;height:auto;max-height:35vh;margin:10px auto 8px;width:calc(100% - 32px)}
 #log[hidden],#sb [hidden]{display:none}
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+header h1{margin-top:0}
+/* перемикач мови: суцільна «пігулка», кожна половина клікабельна повністю */
+#lang{display:flex;flex-shrink:0;padding:3px;border-radius:999px;background:var(--card);border:1px solid #8884}
+#lang button{margin:0;padding:6px 14px;min-width:46px;border-radius:999px;background:transparent;color:var(--mut);
+font-size:13px;font-weight:700;letter-spacing:.04em}
+#lang button[aria-pressed=true]{background:var(--ac);color:#fff}
+#lang button:not([aria-pressed=true]):hover{color:var(--fg)}

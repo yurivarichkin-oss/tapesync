@@ -1,13 +1,15 @@
 let timer;
 const TOKEN=document.querySelector('meta[name=token]').content;
+async function get(url){return (await fetch(url,{headers:{'X-Lang':LANG}})).json()}
 async function post(url,body){
- return (await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-Token':TOKEN},
+ return (await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-Token':TOKEN,'X-Lang':LANG},
   body:JSON.stringify(body||{})})).json();
 }
-function gb(b){return (b/1e9).toFixed(1).replace('.',',')+' ГБ'}
+function gb(b){return T('{0} ГБ',num((b/1e9).toFixed(1)))}
+function num(s){return LANG==='en'?s:s.replace('.',',')}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 function jsq(s){return esc(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;')}
-function n0(x){return Math.round(x).toLocaleString('uk-UA')}
+function n0(x){return Math.round(x).toLocaleString(LANG==='en'?'en-US':'uk-UA')}
 
 // ── Якість: короткі тези й попередження; kbps — середній бітрейт для оцінки розміру ──
 const QUAL={
@@ -22,7 +24,7 @@ const TRACK_SEC=210; // середній трек ~3,5 хв
 function trackMB(){return QUAL[qual.value].kbps*TRACK_SEC/8/1000}
 function fitText(free){
  const tracks=free/1e6/trackMB();
- return '≈ '+n0(tracks)+' треків (~'+n0(tracks*TRACK_SEC/3600)+' год) у вибраній якості';
+ return T('≈ {0} треків (~{1} год) у вибраній якості',n0(tracks),n0(tracks*TRACK_SEC/3600));
 }
 
 // ── Шаблони: один клік виставляє формат, якість, латиницю й ліміт треків у папці ──
@@ -39,8 +41,8 @@ const PROFILES=[
 ];
 function renderProfiles(){
  prof.innerHTML=PROFILES.map(p=>'<label class="q"><input type="radio" name="prof" value="'+p.id+
-  '" onchange="applyProfile(this.value)"><b>'+p.icon+' '+p.name+'</b><ul>'+
-  p.pts.map(x=>'<li>'+x+'</li>').join('')+'</ul></label>').join('');
+  '" onchange="applyProfile(this.value)"><b>'+p.icon+' '+T(p.name)+'</b><ul>'+
+  p.pts.map(x=>'<li>'+T(x)+'</li>').join('')+'</ul></label>').join('');
 }
 function applyProfile(id){
  const p=PROFILES.find(x=>x.id===id);
@@ -57,8 +59,8 @@ function settingsChanged(){
  SETTINGS.forEach(k=>localStorage.setItem(k,window[k].value));
  localStorage.setItem('latin',latin.checked?'1':'0');
  const q=QUAL[qual.value];
- qhint.textContent=q.hint+' · ≈ '+trackMB().toFixed(1).replace('.',',')+' МБ/трек, ~'+n0(1000/trackMB())+' треків на 1 ГБ';
- qwarn.hidden=!q.warn;qwarn.textContent=q.warn||'';
+ qhint.textContent=T('{0} · ≈ {1} МБ/трек, ~{2} треків на 1 ГБ',T(q.hint),num(trackMB().toFixed(1)),n0(1000/trackMB()));
+ qwarn.hidden=!q.warn;qwarn.textContent=q.warn?T(q.warn):'';
  fmtwarn.hidden=fmt.value!=='m4a';
  detectProfile();
  if(DRIVES.length)loadDrivesView();else updFit();
@@ -74,31 +76,31 @@ function loadSettings(){
 let DRIVES=[];
 function mountedVol(d){return d.volumes.find(v=>v.mount&&(v.fs==='msdos'||v.fs==='exfat'))}
 async function loadDrives(){
- drives.innerHTML='<small>Шукаю пристрої…</small>';
- DRIVES=await (await fetch('/drives')).json();
+ drives.innerHTML='<small>'+T('Шукаю пристрої…')+'</small>';
+ DRIVES=await get('/drives');
  return loadDrivesView();
 }
 function loadDrivesView(){
  if(!DRIVES.length){
-  drives.innerHTML='<small>Нічого не знайдено. Підключи флешку чи плеєр і натисни «оновити».</small>';
+  drives.innerHTML='<small>'+T('Нічого не знайдено. Підключи флешку чи плеєр і натисни «оновити».')+'</small>';
   updFit();return false}
  drives.innerHTML=DRIVES.map(d=>{
   const m=mountedVol(d);
-  const vols=d.volumes.length?d.volumes.map(v=>esc(v.name||'без назви')+' — '+esc(v.fs_name)+
-   (v.mount?'':' (не змонтовано)')).join('; '):'немає розділів';
+  const vols=d.volumes.length?d.volumes.map(v=>esc(v.name||T('без назви'))+' — '+esc(v.fs_name)+
+   (v.mount?'':T(' (не змонтовано)'))).join('; '):T('немає розділів');
   return '<div class="drv"><div class="hd"><div><b>'+esc(d.name)+'</b> · '+gb(d.size)+'<br><small>'+vols+'</small>'+
-   (d.usable?'':'<br><small class="warn">⚠ Магнітола чи плеєр, найімовірніше, не прочитає цей формат — відформатуй у FAT32.</small>')+
-   (m?'<br><small>💾 Вільно '+gb(m.free)+' · '+fitText(m.free)+'</small>':'')+
-   '</div><div class="btns">'+(m?'<button onclick="useDrive(\''+d.disk+'\')">Записувати сюди</button>'+
-   '<button class="sec" onclick="reveal(\''+jsq(m.mount)+'\')">📂 Відкрити у Finder</button>':'')+
-   '<button class="sec" onclick="eject(\''+d.disk+'\')">⏏ Вилучити</button>'+
-   '<button class="sec" onclick="fmtOpen(\''+d.disk+'\')">Форматувати…</button></div></div>'+
+   (d.usable?'':'<br><small class="warn">'+T('⚠ Магнітола чи плеєр, найімовірніше, не прочитає цей формат — відформатуй у FAT32.')+'</small>')+
+   (m?'<br><small>'+T('💾 Вільно {0} · {1}',gb(m.free),fitText(m.free))+'</small>':'')+
+   '</div><div class="btns">'+(m?'<button onclick="useDrive(\''+d.disk+'\')">'+T('Записувати сюди')+'</button>'+
+   '<button class="sec" onclick="reveal(\''+jsq(m.mount)+'\')">'+T('📂 Відкрити у Finder')+'</button>':'')+
+   '<button class="sec" onclick="eject(\''+d.disk+'\')">'+T('⏏ Вилучити')+'</button>'+
+   '<button class="sec" onclick="fmtOpen(\''+d.disk+'\')">'+T('Форматувати…')+'</button></div></div>'+
    '<div class="fm" id="fm_'+d.disk+'" style="display:none">'+
-   '<label>Формат<br><select id="fs_'+d.disk+'"><option value="FAT32">FAT32 (рекомендовано)</option>'+
+   '<label>'+T('Формат')+'<br><select id="fs_'+d.disk+'"><option value="FAT32">'+T('FAT32 (рекомендовано)')+'</option>'+
    '<option value="exFAT">exFAT</option></select></label>'+
-   '<label>Назва<br><input type="text" id="lb_'+d.disk+'" value="MUSIC" maxlength="11" size="11"></label>'+
-   '<button class="danger" onclick="fmtGo(\''+d.disk+'\')">Стерти й відформатувати</button>'+
-   '<small>Усі дані на пристрої буде видалено. Плеєри краще форматувати в їхньому власному меню — так не зітруться службові файли.</small></div></div>';
+   '<label>'+T('Назва')+'<br><input type="text" id="lb_'+d.disk+'" value="MUSIC" maxlength="11" size="11"></label>'+
+   '<button class="danger" onclick="fmtGo(\''+d.disk+'\')">'+T('Стерти й відформатувати')+'</button>'+
+   '<small>'+T('Усі дані на пристрої буде видалено. Плеєри краще форматувати в їхньому власному меню — так не зітруться службові файли.')+'</small></div></div>';
  }).join('');
  updFit();
  return false;
@@ -110,7 +112,7 @@ function driveOfDir(){
 }
 function updFit(){
  const x=driveOfDir();
- fit.innerHTML=x?'<small>💾 На «'+esc(x.v.name||x.v.mount)+'» вільно '+gb(x.v.free)+' — '+fitText(x.v.free)+'</small>':'';
+ fit.innerHTML=x?'<small>'+T('💾 На «{0}» вільно {1} — {2}',esc(x.v.name||x.v.mount),gb(x.v.free),fitText(x.v.free))+'</small>':'';
 }
 function useDrive(disk){
  dir.value=mountedVol(DRIVES.find(x=>x.disk===disk)).mount;
@@ -122,43 +124,43 @@ async function reveal(path){
 }
 async function eject(disk){
  const d=DRIVES.find(x=>x.disk===disk);
- if(running){st.textContent='Спершу дочекайся завершення або зупини завантаження.';return}
- st.textContent='Вилучаю «'+(d?d.name:disk)+'»…';
+ if(running){st.textContent=T('Спершу дочекайся завершення або зупини завантаження.');return}
+ st.textContent=T('Вилучаю «{0}»…',d?d.name:disk);
  const j=await post('/eject',{disk:disk});
- st.textContent=j.error?j.error:'⏏ «'+(d?d.name:disk)+'» можна виймати.';
+ st.textContent=j.error?j.error:T('⏏ «{0}» можна виймати.',d?d.name:disk);
  loadDrives();
 }
 function fmtOpen(disk){const f=document.getElementById('fm_'+disk);f.style.display=f.style.display==='none'?'flex':'none'}
 async function fmtGo(disk){
  const d=DRIVES.find(x=>x.disk===disk),fs=document.getElementById('fs_'+disk).value,
   lb=document.getElementById('lb_'+disk).value;
- if(!confirm('Стерти ВСІ дані на «'+d.name+'» ('+gb(d.size)+') і відформатувати в '+fs+'?\n\nЦе не можна скасувати.'))return;
+ if(!confirm(T('Стерти ВСІ дані на «{0}» ({1}) і відформатувати в {2}?\n\nЦе не можна скасувати.',d.name,gb(d.size),fs)))return;
  document.querySelectorAll('.drv button').forEach(b=>b.disabled=true);
- st.textContent='Форматую «'+d.name+'»… (до хвилини)';
+ st.textContent=T('Форматую «{0}»… (до хвилини)',d.name);
  const j=await post('/format',{disk:disk,fs:fs,label:lb});
- if(j.error){st.textContent=j.error}else{dir.value=j.mount;st.textContent='✅ Відформатовано: '+j.mount}
+ if(j.error){st.textContent=j.error}else{dir.value=j.mount;st.textContent=T('✅ Відформатовано: {0}',j.mount)}
  loadDrives();
 }
 
 async function loadInfo(){
- const j=await (await fetch('/info')).json();
+ const j=await get('/info');
  ver.firstChild.textContent='TapeSync '+j.version+' · yt-dlp '+j.ytdlp+
-  (j.ytdlp_update?' · завантажено оновлення yt-dlp '+j.ytdlp_update+' — перезапусти застосунок':'');
+  (j.ytdlp_update?T(' · завантажено оновлення yt-dlp {0} — перезапусти застосунок',j.ytdlp_update):'');
 }
 async function browse(){
- const j=await (await fetch('/browse')).json();
+ const j=await get('/browse');
  if(j.path){dir.value=j.path;updFit()}else if(j.error)alert(j.error);
 }
 
 // ── Плейлисти й треки ──
 async function loadPl(){
- pl.innerHTML='<small>Завантажую… (може зайняти до хвилини)</small>';
- const j=await (await fetch('/playlists?browser='+encodeURIComponent(br.value))).json();
+ pl.innerHTML='<small>'+T('Завантажую… (може зайняти до хвилини)')+'</small>';
+ const j=await get('/playlists?browser='+encodeURIComponent(br.value));
  if(j.error){pl.innerHTML='<small>'+j.error+'</small>';return}
- pl.innerHTML='<label><input type="checkbox" onclick="selAll(this.checked)"> <b>Вибрати все</b></label>'+
+ pl.innerHTML='<label><input type="checkbox" onclick="selAll(this.checked)"> <b>'+T('Вибрати все')+'</b></label>'+
   j.items.map(p=>'<div class="pi"><label class="h"><input type="checkbox" class="pc" value="'+p.id+
   '" onchange="plToggle(this)"> '+esc(p.title)+'</label><a href="#" onclick="return openTr(\''+p.id+
-  '\')">треки ▾</a><div class="tl" id="t_'+p.id+'" style="display:none"></div></div>').join('');
+  '\')">'+T('треки ▾')+'</a><div class="tl" id="t_'+p.id+'" style="display:none"></div></div>').join('');
 }
 function selAll(x){document.querySelectorAll('.pc').forEach(c=>{c.checked=x;plToggle(c)})}
 function plToggle(c){
@@ -174,8 +176,8 @@ async function openTr(pid){
  if(t.style.display!=='none'){t.style.display='none';return false}
  t.style.display='block';
  if(t.dataset.loaded)return false;
- t.textContent='Завантажую треки…';
- const j=await (await fetch('/tracks?id='+encodeURIComponent(pid)+'&browser='+encodeURIComponent(br.value))).json();
+ t.textContent=T('Завантажую треки…');
+ const j=await get('/tracks?id='+encodeURIComponent(pid)+'&browser='+encodeURIComponent(br.value));
  if(j.error){t.textContent=j.error;return false}
  const on=document.querySelector('.pc[value="'+pid+'"]').checked;
  t.innerHTML=j.items.map(x=>'<label><input type="checkbox" class="tc" value="'+x.id+'"'+(on?' checked':'')+
@@ -185,8 +187,9 @@ async function openTr(pid){
 }
 
 // ── Завантаження ──
-function setErrs(n){errs.hidden=!n;const t=n%10,h=n%100;errs.textContent='⚠ '+n+(t===1&&h!==11?' помилка':t>=2&&t<=4&&(h<12||h>14)?' помилки':' помилок')}
-function toggleLog(open){log.hidden=open===true?false:!log.hidden;logBtn.textContent=log.hidden?'Журнал ▴':'Журнал ▾';if(!log.hidden)log.scrollTop=log.scrollHeight;return false}
+function setErrs(n){errs.hidden=!n;const t=n%10,h=n%100;errs.textContent='⚠ '+n+(LANG==='en'?(n===1?' error':' errors'):
+  t===1&&h!==11?' помилка':t>=2&&t<=4&&(h<12||h>14)?' помилки':' помилок')}
+function toggleLog(open){log.hidden=open===true?false:!log.hidden;logBtn.textContent=T(log.hidden?'Журнал ▴':'Журнал ▾');if(!log.hidden)log.scrollTop=log.scrollHeight;return false}
 let curId=null,running=false,lastBody=null;
 function collect(){
  const only={},ids=[];
@@ -206,54 +209,67 @@ async function start(force){
  const body=force&&lastBody?{...lastBody,force:true}:collect();
  lastBody=body;
  go.disabled=true;running=true;log.textContent='';bar.style.width='0';done.innerHTML='';setErrs(0);
- st.textContent='Читаю плейлисти…';
+ st.textContent=T('Читаю плейлисти…');
  const j=await post('/start',body);
  if(j.error){st.textContent=j.error;go.disabled=false;running=false;return}
  curId=j.id;stopBtn.hidden=false;stopBtn.disabled=false;
  timer=setInterval(()=>poll(j.id),1000);
 }
 async function cleanup(){
- if(!confirm('Файли й папки в "'+dir.value+'" буде перейменовано латиницею, теги спрощено (обкладинка й коментар видаляються). Продовжити?'))return;
- st.textContent='Обробляю…';
+ if(!confirm(T('Файли й папки в "{0}" буде перейменовано латиницею, теги спрощено (обкладинка й коментар видаляються). Продовжити?',dir.value)))return;
+ st.textContent=T('Обробляю…');
  const j=await post('/cleanup',{dir:dir.value});
- st.textContent=j.error?j.error:('Оброблено файлів: '+j.done+(j.errors.length?(', помилок: '+j.errors.length):''));
+ st.textContent=j.error?j.error:(T('Оброблено файлів: {0}',j.done)+(j.errors.length?T(', помилок: {0}',j.errors.length):''));
  if(j.errors&&j.errors.length){log.textContent=j.errors.join('\n');setErrs(j.errors.length)}
 }
 async function stopJob(){
  stopBtn.disabled=true;
  await post('/stop/'+curId);
- st.textContent='⏹ Зупиняю після поточного треку…';
+ st.textContent=T('⏹ Зупиняю після поточного треку…');
 }
 const urls_=document.getElementById('urls');
 async function poll(id){
- const j=await (await fetch('/status/'+id)).json();
+ const j=await get('/status/'+id);
  log.textContent=j.log.join('\n');log.scrollTop=log.scrollHeight;
- setErrs(j.log.filter(x=>x.startsWith('✗')||x.startsWith('⚠ не скачано')).length);
+ setErrs(j.log.filter(x=>x.startsWith('✗')||x.startsWith('⚠ не скачано')||x.startsWith('⚠ not downloaded')).length);
  const overall=j.total?((Math.max(j.n,1)-1)+j.percent/100)/j.total*100:0;
  bar.style.width=(j.finished?100:overall)+'%';
  if(!j.finished){
-  st.textContent=j.n?'⬇ '+j.n+'/'+j.total+' · '+j.current:(stopBtn.disabled?st.textContent:'Читаю плейлисти…');
+  st.textContent=j.n?'⬇ '+j.n+'/'+j.total+' · '+j.current:(stopBtn.disabled?st.textContent:T('Читаю плейлисти…'));
   st.title=j.current||'';
   return;
  }
  clearInterval(timer);go.disabled=false;running=false;stopBtn.hidden=true;
  const last=j.log[j.log.length-1]||'';
- st.textContent=(last.startsWith('💾')||last.startsWith('⏹')?last.split('.')[0]+' · ':'✅ Готово · ')+
-  'нових: '+j.done_count+(j.skipped?', вже було: '+j.skipped:'');
+ st.textContent=(last.startsWith('💾')||last.startsWith('⏹')?last.split('.')[0]+' · ':T('✅ Готово · '))+
+  T('нових: {0}',j.done_count)+(j.skipped?T(', вже було: {0}',j.skipped):'');
  if(j.space){
-  st.textContent='💾 Може не вистачити місця';
-  if(confirm('Може не вистачити місця.\n\nПотрібно ≈ '+gb(j.space.need)+', вільно '+gb(j.space.free)+
-   '.\nВлізе приблизно '+n0(j.space.fits)+' з '+n0(j.space.count)+' треків.\n\n'+
-   'Почати все одно? Завантаження саме зупиниться, коли місце закінчиться.'))start(true);
+  st.textContent=T('💾 Може не вистачити місця');
+  if(confirm(T('Може не вистачити місця.\n\nПотрібно ≈ {0}, вільно {1}.\nВлізе приблизно {2} з {3} треків.\n\nПочати все одно? Завантаження саме зупиниться, коли місце закінчиться.',
+   gb(j.space.need),gb(j.space.free),n0(j.space.fits),n0(j.space.count))))start(true);
   return;
  }
  await loadDrives();
  const x=driveOfDir();
- if(x)done.innerHTML='<button class="sec" onclick="reveal(\''+jsq(dir.value)+'\')">📂 Відкрити у Finder</button>'+
-  '<button onclick="eject(\''+x.d.disk+'\')">⏏ Вилучити «'+esc(x.v.name||x.d.name)+'»</button>';
+ if(x)done.innerHTML='<button class="sec" onclick="reveal(\''+jsq(dir.value)+'\')">'+T('📂 Відкрити у Finder')+'</button>'+
+  '<button onclick="eject(\''+x.d.disk+'\')">'+T('⏏ Вилучити «{0}»',esc(x.v.name||x.d.name))+'</button>';
 }
 
+// ── Перемикач мови ──
+function setLang(l){
+ LANG=l;localStorage.setItem('lang',l);
+ document.documentElement.lang=l;
+ document.querySelectorAll('#lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));
+ translateDom(document.body);
+ const on=document.querySelector('input[name=prof]:checked');
+ renderProfiles();if(on)document.querySelector('input[name=prof][value='+on.value+']').checked=true;
+ settingsChanged();loadInfo();
+ if(running)setErrs(errs.hidden?0:parseInt(errs.textContent.slice(2)));
+}
+document.querySelectorAll('#lang button').forEach(b=>b.onclick=()=>setLang(b.dataset.l));
+
 renderProfiles();
+if(LANG!=='uk')setLang(LANG);else document.querySelectorAll('#lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l==='uk'));
 loadSettings();
 loadDrives();
 loadInfo();setInterval(loadInfo,60000);

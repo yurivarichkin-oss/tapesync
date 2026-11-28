@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 
+from .i18n import t
 from .translit import translit
 
 # Формати, які розуміють магнітоли й плеєри. FAT32 — найсумісніший, exFAT — для файлів > 4 ГБ.
@@ -71,7 +72,7 @@ def list_drives():
                 "id": p["DeviceIdentifier"],
                 "name": pi.get("VolumeName") or "",
                 "fs": pi.get("FilesystemType") or "",
-                "fs_name": pi.get("FilesystemUserVisibleName") or p.get("Content") or "невідомо",
+                "fs_name": pi.get("FilesystemUserVisibleName") or p.get("Content") or t("невідомо"),
                 "mount": pi.get("MountPoint") or "",
                 "free": _free(pi.get("MountPoint")),
             })
@@ -97,13 +98,13 @@ def format_drive(disk, fs, label):
     Повертає точку монтування нового тому. Кидає ValueError/RuntimeError.
     """
     if fs not in FORMATS:
-        raise ValueError("Невідомий формат")
+        raise ValueError(t("Невідомий формат"))
     if not re.fullmatch(r"disk\d+", disk or ""):
-        raise ValueError("Некоректний диск")
+        raise ValueError(t("Некоректний диск"))
     if disk not in {d["disk"] for d in list_drives()}:
-        raise ValueError("Диск не знайдено серед зовнішніх флешок")
+        raise ValueError(t("Диск не знайдено серед зовнішніх флешок"))
     if not _is_external_whole_disk(_info(disk)):  # повторна перевірка безпосередньо перед стиранням
-        raise ValueError("Це не зовнішній фізичний диск — форматування заборонено")
+        raise ValueError(t("Це не зовнішній фізичний диск — форматування заборонено"))
     label = clean_label(label)
     _diskutil("eraseDisk", FORMATS[fs], label, "MBRFormat", f"/dev/{disk}", timeout=600)
     for d in list_drives():
@@ -116,7 +117,7 @@ def format_drive(disk, fs, label):
 
 def choose_folder():
     """Відкриває вікно вибору папки Finder. Повертає шлях або None, якщо скасовано."""
-    script = 'POSIX path of (choose folder with prompt "Обери папку для музики")'
+    script = f'POSIX path of (choose folder with prompt "{t("Обери папку для музики")}")'
     r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=300)
     if r.returncode != 0:
         return None
@@ -126,16 +127,16 @@ def choose_folder():
 def reveal(path):
     """Відкриває папку у Finder. Кидає ValueError, якщо це не наявна папка."""
     if not path or not os.path.isabs(path) or not os.path.isdir(path):
-        raise ValueError("Папку не знайдено")
+        raise ValueError(t("Папку не знайдено"))
     subprocess.run(["open", path], check=True, timeout=10)
 
 
 def eject(disk):
     """Безпечно вилучає зовнішній диск (усі його розділи)."""
     if not re.fullmatch(r"disk\d+", disk or ""):
-        raise ValueError("Некоректний диск")
+        raise ValueError(t("Некоректний диск"))
     if disk not in {d["disk"] for d in list_drives()}:
-        raise ValueError("Диск не знайдено серед зовнішніх флешок")
+        raise ValueError(t("Диск не знайдено серед зовнішніх флешок"))
     _diskutil("eject", f"/dev/{disk}", timeout=60)
 
 

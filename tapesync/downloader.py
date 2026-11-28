@@ -8,6 +8,7 @@ import yt_dlp.version
 
 from . import __version__
 from .config import AUDIO_EXT, FFMPEG_DIR, KBPS, TRACK_SEC
+from .i18n import t
 from .storage import latin_rename, load_manifest, save_manifest
 from .tags import clean_tags
 from .translit import latin_filename
@@ -54,7 +55,7 @@ def list_library(browser):
             continue
     if not items:
         return []
-    seen, uniq = {"LM"}, [{"id": "LM", "title": "❤ Liked Music (лайкнуті)"}]
+    seen, uniq = {"LM"}, [{"id": "LM", "title": t("❤ Liked Music (лайкнуті)")}]
     for it in items:
         if it["id"] not in seen:
             seen.add(it["id"])
@@ -93,7 +94,7 @@ def track_bytes(quality):
 
 
 def _gb(b):
-    return f"{b / 1e9:.1f} ГБ".replace(".", ",")
+    return t("{n} ГБ", n=f"{b / 1e9:.1f}".replace(".", ","))
 
 
 def disk_free(path):
@@ -108,17 +109,17 @@ def _plan(job, log, url, browser, only, manifest, out_dir, latin):
     try:
         flat = flat_playlist(url, browser, _Logger(log))
     except Exception as e:  # noqa: BLE001
-        log(f"✗ Не вдалось прочитати {url}: {e}")
+        log(t("✗ Не вдалось прочитати {url}: {e}", url=url, e=e))
         return None
     entries = playlist_entries(flat)
     pid = flat.get("id")
     if not pid or not entries:
-        log(f"✗ Порожній або недоступний плейлист: {url}")
+        log(t("✗ Порожній або недоступний плейлист: {url}", url=url))
         return None  # нічого не видаляємо, якщо список не отримали
     ids = {e["id"] for e in entries}
     sel = set(only.get(pid) or []) & ids  # вибрані треки (порожньо = весь плейлист)
     if only.get(pid) and not sel:
-        log(f"✗ Вибрані треки не знайдені в плейлисті: {url}")
+        log(t("✗ Вибрані треки не знайдені в плейлисті: {url}", url=url))
         return None
     if sel:
         ids = sel  # синхронізація теж дзеркалить лише вибране
@@ -136,7 +137,8 @@ def _plan(job, log, url, browser, only, manifest, out_dir, latin):
             skipped += 1
         else:
             todo.append(e)
-    log(f"▶ {flat.get('title', pid)}: {len(ids)} треків · до завантаження: {len(todo)}, вже є: {skipped}")
+    log(t("▶ {title}: {n} треків · до завантаження: {todo}, вже є: {skipped}",
+          title=flat.get('title', pid), n=len(ids), todo=len(todo), skipped=skipped))
     return {"pid": pid, "ids": ids, "todo": todo, "skipped": skipped, "folder": folder}
 
 
@@ -177,8 +179,8 @@ def run_job(job, urls, out_dir, fmt, quality, browser, sync, only, latin=True,
     free = disk_free(out_dir) + (_removable_bytes(manifest, plans, out_dir) if sync else 0)
     if count and count * one > free and not force:
         job["space"] = {"need": count * one, "free": free, "count": count, "fits": free // one}
-        log(f"💾 Може не вистачити місця: потрібно ≈{_gb(count * one)}, "
-            f"вільно {_gb(free)} (влізе ≈{free // one} з {count} треків).")
+        log(t("💾 Може не вистачити місця: потрібно ≈{need}, вільно {free} (влізе ≈{fits} з {count} треків).",
+              need=_gb(count * one), free=_gb(free), fits=free // one, count=count))
         job["finished"] = True
         return
 
@@ -188,7 +190,8 @@ def run_job(job, urls, out_dir, fmt, quality, browser, sync, only, latin=True,
         pid, known = p["pid"], manifest[p["pid"]]
         _download(job, log, p["todo"], known, out_dir, p["folder"], fmt, quality, browser,
                   latin, per_folder)
-        log(f"  нових: {sum(1 for e in p['todo'] if e['id'] in known)}, вже було: {p['skipped']}")
+        log(t("  нових: {new}, вже було: {skipped}",
+              new=sum(1 for e in p['todo'] if e['id'] in known), skipped=p['skipped']))
 
         # 2) прибираємо записи про файли, яких вже нема на диску
         known = {k: v for k, v in known.items() if (Path(out_dir) / v).exists()}
@@ -200,11 +203,11 @@ def run_job(job, urls, out_dir, fmt, quality, browser, sync, only, latin=True,
         save_manifest(out_dir, manifest)
 
     if job.get("disk_full"):
-        log("💾 Місце на диску закінчилось. Усі завершені треки збережено.")
+        log(t("💾 Місце на диску закінчилось. Усі завершені треки збережено."))
     elif job["stop"]:
-        log("⏹ Зупинено. Усі завершені треки збережено, пошкоджених файлів нема.")
+        log(t("⏹ Зупинено. Усі завершені треки збережено, пошкоджених файлів нема."))
     else:
-        log("Готово.")
+        log(t("Готово."))
     job["finished"] = True
 
 
@@ -293,14 +296,14 @@ def _download(job, log, todo, known, out_dir, folder, fmt, quality, browser, lat
                 except Exception as ex:  # noqa: BLE001
                     log(f"✗ {title}: {ex}")
                 if vid not in known:
-                    log(f"⚠ не скачано: {title} (причину дивись у ✗ вище)")
+                    log(t("⚠ не скачано: {title} (причину дивись у ✗ вище)", title=title))
                     continue
                 counts[sub] = counts.get(sub, 0) + 1
                 if latin:
                     _latinize(log, known, vid, out_dir, title, fmt)
-                log("✓ готово: " + os.path.basename(known[vid]))
+                log(t("✓ готово: {name}", name=os.path.basename(known[vid])))
     except Exception as e:  # noqa: BLE001
-        log(f"✗ Помилка: {e}")
+        log(t("✗ Помилка: {e}", e=e))
 
 
 def _latinize(log, known, vid, out_dir, title, fmt):
@@ -311,7 +314,7 @@ def _latinize(log, known, vid, out_dir, title, fmt):
         try:
             clean_tags(Path(out_dir) / known[vid], title)
         except Exception as ex:  # noqa: BLE001
-            log(f"⚠ теги не очищено: {ex}")
+            log(t("⚠ теги не очищено: {e}", e=ex))
 
 
 def _remove_extra(log, known, ids, out_dir):
@@ -319,8 +322,8 @@ def _remove_extra(log, known, ids, out_dir):
         f = Path(out_dir) / known.pop(vid)
         try:
             f.unlink()
-            log("🗑 видалено: " + f.name)
+            log(t("🗑 видалено: {name}", name=f.name))
             if not any(f.parent.iterdir()):
                 f.parent.rmdir()
         except OSError as e:
-            log(f"⚠ не вдалось видалити {f.name}: {e}")
+            log(t("⚠ не вдалось видалити {name}: {e}", name=f.name, e=e))
