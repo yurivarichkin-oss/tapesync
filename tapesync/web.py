@@ -13,7 +13,7 @@ import yt_dlp.version
 
 from . import __version__, downloader, macos, updater
 from .cleanup import latinize_dir
-from .config import DEFAULT_DIR, FORMATS, HOST, PORT, QUALITIES
+from .config import DEFAULT_DIR, FOLDER_LIMITS, FORMATS, HOST, PORT, QUALITIES
 
 app = Flask(__name__)
 JOBS = {}
@@ -69,6 +69,26 @@ def browse():
     return jsonify(path=path)
 
 
+@app.post("/reveal")
+def reveal():
+    try:
+        macos.reveal(_abs_dir(request.get_json(force=True).get("path")))
+    except ValueError as e:
+        return jsonify(error=str(e))
+    except (OSError, subprocess.SubprocessError) as e:
+        return jsonify(error=f"Не вдалось відкрити Finder: {e}")
+    return jsonify(ok=True)
+
+
+@app.post("/eject")
+def eject():
+    try:
+        macos.eject(request.get_json(force=True).get("disk", ""))
+    except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        return jsonify(error=f"Не вдалось вилучити: {e}")
+    return jsonify(ok=True)
+
+
 @app.get("/tracks")
 def tracks():
     pid = request.args.get("id", "")
@@ -109,10 +129,35 @@ def start():
     job = downloader.new_job()
     job_id = uuid.uuid4().hex
     JOBS[job_id] = job
-    threading.Thread(target=downloader.run_job, daemon=True, args=(
-        job, urls, out_dir, fmt, quality, data.get("browser", ""), bool(data.get("sync")),
-        data.get("only") or {}, bool(data.get("latin", True)))).start()
+    try:
+        per_folder = int(data.get("per_folder") or 0)
+    except (TypeError, ValueError):
+        per_folder = 0
+    if per_folder not in FOLDER_LIMITS:
+        per_folder = 0
+    args = (job, urls, out_dir, fmt, quality, data.get("browser", ""), bool(data.get("sync")),
+            data.get("only") or {}, bool(data.get("latin", True)), per_folder, bool(data.get("force")))
+    threading.Thread(target=_run, daemon=True, args=args).start()
     return jsonify(id=job_id)
+
+
+def _run(job, *args):
+    out_dir = args[1]
+    try:
+        downloader.run_job(job, *args)
+    finally:
+        job["finished"] = True
+    if job.get("space"):
+        return  # фронтенд сам запитає, чи продовжувати
+    drive = macos.drive_of(out_dir)
+    new = job["done_count"]
+    if job.get("disk_full"):
+        text = f"Флешка заповнена. Записано нових треків: {new}."
+    elif job["stop"]:
+        text = f"Зупинено. Записано нових треків: {new}."
+    else:
+        text = f"Готово! Нових треків: {new}." + (" Можна вилучати флешку." if drive else "")
+    macos.notify("TapeSync", text)
 
 
 @app.post("/cleanup")

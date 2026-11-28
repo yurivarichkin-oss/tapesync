@@ -1,12 +1,13 @@
 """Усе, що стосується yt-dlp: бібліотека, плейлисти, завантаження й синхронізація."""
 import os
+import shutil
 from pathlib import Path
 
 import yt_dlp
 import yt_dlp.version
 
 from . import __version__
-from .config import FFMPEG_DIR
+from .config import AUDIO_EXT, FFMPEG_DIR, KBPS, TRACK_SEC
 from .storage import latin_rename, load_manifest, save_manifest
 from .tags import clean_tags
 from .translit import latin_filename
@@ -62,7 +63,8 @@ def list_library(browser):
 
 
 def new_job():
-    return {"log": [], "percent": 0, "current": "", "done_count": 0, "finished": False, "stop": False}
+    return {"log": [], "percent": 0, "current": "", "done_count": 0, "finished": False, "stop": False,
+            "n": 0, "total": 0, "skipped": 0}
 
 
 class _Logger:
@@ -85,7 +87,74 @@ class _Logger:
         self.log("✗ " + m)
 
 
-def run_job(job, urls, out_dir, fmt, quality, browser, sync, only, latin=True):
+def track_bytes(quality):
+    """Приблизний розмір одного трека в байтах."""
+    return KBPS.get(quality, 245) * 1000 // 8 * TRACK_SEC
+
+
+def _gb(b):
+    return f"{b / 1e9:.1f} ГБ".replace(".", ",")
+
+
+def disk_free(path):
+    try:
+        return shutil.disk_usage(path).free
+    except OSError:
+        return 0
+
+
+def _plan(job, log, url, browser, only, manifest, out_dir, latin):
+    """Читає плейлист і визначає, що качати. Повертає dict або None."""
+    try:
+        flat = flat_playlist(url, browser, _Logger(log))
+    except Exception as e:  # noqa: BLE001
+        log(f"✗ Не вдалось прочитати {url}: {e}")
+        return None
+    entries = playlist_entries(flat)
+    pid = flat.get("id")
+    if not pid or not entries:
+        log(f"✗ Порожній або недоступний плейлист: {url}")
+        return None  # нічого не видаляємо, якщо список не отримали
+    ids = {e["id"] for e in entries}
+    sel = set(only.get(pid) or []) & ids  # вибрані треки (порожньо = весь плейлист)
+    if only.get(pid) and not sel:
+        log(f"✗ Вибрані треки не знайдені в плейлисті: {url}")
+        return None
+    if sel:
+        ids = sel  # синхронізація теж дзеркалить лише вибране
+    known = manifest.setdefault(pid, {})
+    ftitle = flat.get("title") or pid
+    if latin:
+        ftitle = latin_filename(ftitle) or pid
+    folder = yt_dlp.utils.sanitize_filename(ftitle)[:80].strip() or pid
+    todo, skipped = [], 0
+    for e in entries:
+        if sel and e["id"] not in sel:
+            continue
+        rel = known.get(e["id"])
+        if rel and (Path(out_dir) / rel).exists():
+            skipped += 1
+        else:
+            todo.append(e)
+    log(f"▶ {flat.get('title', pid)}: {len(ids)} треків · до завантаження: {len(todo)}, вже є: {skipped}")
+    return {"pid": pid, "ids": ids, "todo": todo, "skipped": skipped, "folder": folder}
+
+
+def _removable_bytes(manifest, plans, out_dir):
+    """Скільки місця звільнить синхронізація (файли, яких вже нема в плейлистах)."""
+    total = 0
+    for p in plans:
+        for vid, rel in manifest.get(p["pid"], {}).items():
+            if vid not in p["ids"]:
+                try:
+                    total += (Path(out_dir) / rel).stat().st_size
+                except OSError:
+                    pass
+    return total
+
+
+def run_job(job, urls, out_dir, fmt, quality, browser, sync, only, latin=True,
+            per_folder=0, force=False):
     def log(msg):
         job["log"].append(msg)
         print(msg, flush=True)
@@ -93,68 +162,74 @@ def run_job(job, urls, out_dir, fmt, quality, browser, sync, only, latin=True):
     log(f"TapeSync {__version__} · yt-dlp {yt_dlp.version.__version__}")
     manifest = load_manifest(out_dir)
 
+    # 1) спершу читаємо всі плейлисти — щоб до завантаження знати, чи вистачить місця
+    plans = []
     for url in urls:
         if job["stop"]:
             break
-        # 1) повний список треків плейлиста (потрібен для синхронізації)
-        try:
-            flat = flat_playlist(url, browser, _Logger(log))
-        except Exception as e:  # noqa: BLE001
-            log(f"✗ Не вдалось прочитати {url}: {e}")
-            continue
-        entries = playlist_entries(flat)
-        pid = flat.get("id")
-        if not pid or not entries:
-            log(f"✗ Порожній або недоступний плейлист: {url}")
-            continue  # нічого не видаляємо, якщо список не отримали
-        ids = {e["id"] for e in entries}
-        sel = set(only.get(pid) or []) & ids  # вибрані треки (порожньо = весь плейлист)
-        if only.get(pid) and not sel:
-            log(f"✗ Вибрані треки не знайдені в плейлисті: {url}")
-            continue
-        if sel:
-            ids = sel  # синхронізація теж дзеркалить лише вибране
-        log(f"▶ {flat.get('title', pid)}: {len(ids)} треків")
-        known = manifest.setdefault(pid, {})
-        ftitle = flat.get("title") or pid
-        if latin:
-            ftitle = latin_filename(ftitle) or pid
-        folder = yt_dlp.utils.sanitize_filename(ftitle)[:80].strip().replace("%", "%%")
-        safe_out = out_dir.replace("%", "%%")
-        skipped, todo = 0, []
-        for e in entries:
-            if sel and e["id"] not in sel:
-                continue
-            p = known.get(e["id"])
-            if p and (Path(out_dir) / p).exists():
-                skipped += 1
-                log("↷ вже є: " + (e.get("title") or p))
-            else:
-                todo.append(e)
-        log(f"  до завантаження: {len(todo)}, вже є: {skipped}")
+        p = _plan(job, log, url, browser, only, manifest, out_dir, latin)
+        if p:
+            plans.append(p)
 
-        _download(job, log, todo, known, out_dir, f"{safe_out}/{folder}", fmt, quality, browser, latin)
+    count = sum(len(p["todo"]) for p in plans)
+    job["total"], job["skipped"] = count, sum(p["skipped"] for p in plans)
+    one = track_bytes(quality)
+    free = disk_free(out_dir) + (_removable_bytes(manifest, plans, out_dir) if sync else 0)
+    if count and count * one > free and not force:
+        job["space"] = {"need": count * one, "free": free, "count": count, "fits": free // one}
+        log(f"💾 Може не вистачити місця: потрібно ≈{_gb(count * one)}, "
+            f"вільно {_gb(free)} (влізе ≈{free // one} з {count} треків).")
+        job["finished"] = True
+        return
 
-        new = sum(1 for e in todo if e["id"] in known)
-        log(f"  нових: {new}, вже було: {skipped}")
+    for p in plans:
+        if job["stop"]:
+            break
+        pid, known = p["pid"], manifest[p["pid"]]
+        _download(job, log, p["todo"], known, out_dir, p["folder"], fmt, quality, browser,
+                  latin, per_folder)
+        log(f"  нових: {sum(1 for e in p['todo'] if e['id'] in known)}, вже було: {p['skipped']}")
 
         # 2) прибираємо записи про файли, яких вже нема на диску
         known = {k: v for k, v in known.items() if (Path(out_dir) / v).exists()}
 
         # 3) синхронізація: видаляємо те, чого вже нема в плейлисті
         if sync and not job["stop"]:
-            _remove_extra(log, known, ids, out_dir)
+            _remove_extra(log, known, p["ids"], out_dir)
         manifest[pid] = known
         save_manifest(out_dir, manifest)
-        if job["stop"]:
-            break
 
-    log("⏹ Зупинено. Усі завершені треки збережено, пошкоджених файлів нема."
-        if job["stop"] else "Готово.")
+    if job.get("disk_full"):
+        log("💾 Місце на диску закінчилось. Усі завершені треки збережено.")
+    elif job["stop"]:
+        log("⏹ Зупинено. Усі завершені треки збережено, пошкоджених файлів нема.")
+    else:
+        log("Готово.")
     job["finished"] = True
 
 
-def _download(job, log, todo, known, out_dir, out_tmpl_dir, fmt, quality, browser, latin):
+def _audio_count(d):
+    try:
+        return sum(1 for f in d.iterdir() if f.suffix.lower() in AUDIO_EXT)
+    except OSError:
+        return 0
+
+
+def _pick_folder(out_dir, folder, per_folder, counts):
+    """Папка для наступного трека: «Назва», «Назва_2», … — щоб у кожній було не більше per_folder."""
+    if not per_folder:
+        return folder
+    n = 1
+    while True:
+        name = folder if n == 1 else f"{folder}_{n}"
+        if name not in counts:
+            counts[name] = _audio_count(Path(out_dir) / name)
+        if counts[name] < per_folder:
+            return name
+        n += 1
+
+
+def _download(job, log, todo, known, out_dir, folder, fmt, quality, browser, latin, per_folder=0):
     """Завантажує треки по одному; known {video_id: відносний шлях} оновлюється на місці."""
 
     def pp_hook(d):
@@ -172,12 +247,16 @@ def _download(job, log, todo, known, out_dir, out_tmpl_dir, fmt, quality, browse
             job["done_count"] += 1
             job["percent"] = 100
 
+    def tmpl(sub):
+        # Довжину обмежуємо по полях, а не через trim_file_name: той ріже весь шлях
+        # разом із папками, і різні треки могли отримати однакове ім'я.
+        safe = f"{out_dir}/{sub}".replace("%", "%%")
+        return f"{safe}/%(artist,uploader).40s - %(title).80s.%(ext)s"
+
     opts = {
         **base_opts(browser),
         "format": "bestaudio/best",
-        # Довжину обмежуємо по полях, а не через trim_file_name: той ріже весь шлях
-        # разом із папками, і різні треки могли отримати однакове ім'я.
-        "outtmpl": f"{out_tmpl_dir}/%(artist,uploader).40s - %(title).80s.%(ext)s",
+        "outtmpl": tmpl(folder),
         "windowsfilenames": True,
         "ignoreerrors": True,
         "writethumbnail": True,
@@ -191,14 +270,23 @@ def _download(job, log, todo, known, out_dir, out_tmpl_dir, fmt, quality, browse
             {"key": "EmbedThumbnail"},
         ],
     }
+    # запас: трек може бути довшим за середній + тимчасові файли під час конвертації
+    reserve = track_bytes(quality) * 3 + 20_000_000
+    counts = {}
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
             for n, e in enumerate(todo, 1):
                 if job["stop"]:  # перевірка між треками: поточний завжди дороблюється
                     break
+                if disk_free(out_dir) < reserve:
+                    job["stop"] = job["disk_full"] = True
+                    break
                 vid = e["id"]
                 title = e.get("title") or vid
                 job["current"], job["percent"] = title, 0
+                job["n"] += 1
+                sub = _pick_folder(out_dir, folder, per_folder, counts)
+                ydl.params["outtmpl"]["default"] = tmpl(sub)
                 log(f"⬇ [{n}/{len(todo)}] {title}")
                 try:
                     ydl.download([f"https://www.youtube.com/watch?v={vid}"])
@@ -207,6 +295,7 @@ def _download(job, log, todo, known, out_dir, out_tmpl_dir, fmt, quality, browse
                 if vid not in known:
                     log(f"⚠ не скачано: {title} (причину дивись у ✗ вище)")
                     continue
+                counts[sub] = counts.get(sub, 0) + 1
                 if latin:
                     _latinize(log, known, vid, out_dir, title, fmt)
                 log("✓ готово: " + os.path.basename(known[vid]))
